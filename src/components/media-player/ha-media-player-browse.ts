@@ -214,12 +214,6 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   @query("lit-virtualizer") private _virtualizer?: LitVirtualizer;
 
-  @query("lit-virtualizer .child > ha-card") private _gridCard?: HTMLElement;
-
-  @state() private _gridCardHeight?: number;
-
-  private _gridCardObserver?: ResizeObserver;
-
   @query("ha-list-virtualized") private _list?: HaListVirtualized;
 
   private _listScroller?: HTMLElement;
@@ -236,7 +230,6 @@ export class HaMediaPlayerBrowse extends LitElement {
     super.connectedCallback();
     if (this.hasUpdated) {
       this._observeListScroll();
-      this._observeGridCard();
     }
     this.updateComplete.then(() => this._attachResizeObserver());
   }
@@ -246,7 +239,6 @@ export class HaMediaPlayerBrowse extends LitElement {
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
     }
-    this._gridCardObserver?.disconnect();
     this._listScroller?.removeEventListener("scroll", this._listScrolled);
     this._listScroller = undefined;
   }
@@ -446,9 +438,6 @@ export class HaMediaPlayerBrowse extends LitElement {
     super.updated(changedProps);
 
     this._observeListScroll();
-    if (!this._virtualizer) {
-      this._gridCardObserver?.disconnect();
-    }
 
     if (
       changedProps.has("_scrolled") ||
@@ -566,10 +555,6 @@ export class HaMediaPlayerBrowse extends LitElement {
     const childrenMediaClass = getMediaClassBrowserSetting(
       currentItem.children_media_class
     );
-
-    const gridCardHeight =
-      this._gridCardHeight ??
-      (childrenMediaClass.thumbnail_ratio === "portrait" ? 312 : 225);
 
     const canPickCurrent =
       currentItem?.can_play ||
@@ -773,16 +758,19 @@ export class HaMediaPlayerBrowse extends LitElement {
                               .layout=${grid({
                                 itemSize: {
                                   width: "175px",
-                                  height: `${gridCardHeight}px`,
+                                  height:
+                                    childrenMediaClass.thumbnail_ratio ===
+                                    "portrait"
+                                      ? "312px"
+                                      : "225px",
                                 },
                                 gap: "16px",
-                                flex: { preserve: "height" },
+                                flex: { preserve: "aspect-ratio" },
                                 justify: "space-evenly",
                                 direction: "vertical",
                               })}
                               .items=${children}
                               .renderItem=${this._renderGridItem}
-                              @rangeChanged=${this._observeGridCard}
                               class="children ha-scrollbar ${classMap({
                                 portrait:
                                   childrenMediaClass.thumbnail_ratio ===
@@ -1045,26 +1033,6 @@ export class HaMediaPlayerBrowse extends LitElement {
         this._searching = false;
       }
     }
-  }
-
-  // Only the thumbnail scales with the column width. Measure one card,
-  // including its single-line title, and follow it as the grid recycles rows.
-  private _observeGridCard(): void {
-    // The virtualizer renders the new range during the event.
-    queueMicrotask(() => {
-      const card = this._gridCard;
-      if (!this.isConnected || !card) {
-        return;
-      }
-      this._gridCardObserver ??= new ResizeObserver(([entry]) => {
-        const height = entry.borderBoxSize[0].blockSize;
-        if (height > 0) {
-          this._gridCardHeight = Math.ceil(height);
-        }
-      });
-      this._gridCardObserver.disconnect();
-      this._gridCardObserver.observe(card, { box: "border-box" });
-    });
   }
 
   private _renderGridItem = (child: MediaPlayerItem): TemplateResult => {

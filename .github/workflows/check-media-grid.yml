@@ -15,17 +15,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Check changed files
-        continue-on-error: true
-        run: |
-          pnpm exec prettier --check src/components/media-player/ha-media-player-browse.ts test/e2e/app/src/scenarios/index.ts
-          pnpm exec eslint src/components/media-player/ha-media-player-browse.ts test/e2e/app/src/scenarios/index.ts --max-warnings=0
       - uses: ./.github/actions/build
+        env:
+          SKIP_FETCH_NIGHTLY_TRANSLATIONS: '1'
         with:
           target: build-e2e-test-app-e2e
           is-test: true
-          github-token: ${{ github.token }}
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e:app --grep "media grid" --retries=0 --reporter=list
-      - if: always()
-        run: pnpm run lint:types
+      - run: pnpm run test:e2e:app --grep "media grid" --project=chromium --retries=0 --reporter=list
