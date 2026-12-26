@@ -15,11 +15,25 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Check changed files
+        run: |
+          pnpm exec prettier --write src/components/media-player/ha-media-player-browse.ts src/components/media-player/ha-media-player-browse.record.md test/e2e/app.spec.ts test/e2e/app/src/scenarios/index.ts
+          git diff -- src/components/media-player/ha-media-player-browse.ts src/components/media-player/ha-media-player-browse.record.md test/e2e/app.spec.ts test/e2e/app/src/scenarios/index.ts
+          pnpm exec prettier --check src/components/media-player/ha-media-player-browse.ts src/components/media-player/ha-media-player-browse.record.md test/e2e/app.spec.ts test/e2e/app/src/scenarios/index.ts
+          pnpm exec eslint src/components/media-player/ha-media-player-browse.ts test/e2e/app/src/scenarios/index.ts --max-warnings=0
       - uses: ./.github/actions/build
-        env:
-          SKIP_FETCH_NIGHTLY_TRANSLATIONS: '1'
         with:
           target: build-e2e-test-app-e2e
           is-test: true
+          github-token: ${{ github.token }}
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e:app --grep "media grid" --project=chromium --retries=0 --reporter=list
+      - run: pnpm run test:e2e:app --grep "media grid|keeps the launch screen until initial panel" --retries=0 --reporter=list
+      - name: Additional responsive and scrolling checks
+        run: |
+          cat grid-probe.txt >> test/e2e/app.spec.ts
+          pnpm run test:e2e:app --grep "media grid geometry" --retries=0 --reporter=list
+      - if: always()
+        run: |
+          git restore test/e2e/app.spec.ts
+          pnpm exec gulp gather-gallery-pages
+          pnpm run lint:types

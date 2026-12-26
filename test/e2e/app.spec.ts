@@ -383,40 +383,36 @@ test.describe("System log reporting", () => {
   });
 });
 
-test("media grid baseline", async ({ page }) => {
-  await page.setViewportSize({width:325,height:740});
-  await goToPanel(page, "/?scenario=media-grid#/media-browser/browser");
-  const grid = page.locator("ha-media-player-browse lit-virtualizer");
-  await grid.locator(".child ha-card").first().waitFor();
-  await page.waitForTimeout(900);
-  console.log("MEASURE", JSON.stringify( await grid.evaluate(el=>[el.clientWidth, ...Array.from(el.querySelectorAll(".child ha-card")).slice(0,4).map(e=>e.getBoundingClientRect().toJSON())])));
-  console.log("BASELINE", (await grid.screenshot()).toString("base64"));
-});
+for (const kind of ["artists", "movies"]) {
+  test(`media grid keeps the row gap for ${kind}`, async ({ page }) => {
+    const path = `/?scenario=media-grid-${kind}#/media-browser/browser`;
+    await page.setViewportSize({ width: 325, height: 740 });
+    await goToPanel(page, path);
+    const grid = page.locator("ha-media-player-browse lit-virtualizer");
+    const cards = grid.locator(".child > ha-card");
+    await expect(cards.nth(2)).toBeVisible();
 
-test("media grid keeps the row gap when cards resize", async ({ page }) => {
-  await page.setViewportSize({ width: 325, height: 740 });
-  await goToPanel(page, "/?scenario=media-grid#/media-browser/browser");
-  const grid = page.locator("ha-media-player-browse lit-virtualizer");
-  const cards = grid.locator(".child > ha-card");
-  await expect(cards.nth(2)).toBeVisible();
-
-  // Two columns at these widths. The label keeps its height as the image scales.
-  for (const width of [325, 404]) {
-    await page.setViewportSize({ width, height: 740 });
-    await expect
-      .poll(() =>
-        cards.evaluateAll((items) => {
-          const [first, second, third] = items.map((item) =>
-            item.getBoundingClientRect()
-          );
-          const rowGap = third.top - first.bottom;
-          const columnGap = second.left - first.right;
-          return columnGap > 0 && Math.abs(rowGap - columnGap) < 1;
-        })
-      )
-      .toBe(true);
-  }
-});
+    // Both widths fit two columns. Only the artwork should scale.
+    let previousWidth = 0;
+    for (const width of [325, 404]) {
+      await page.setViewportSize({ width, height: 740 });
+      await expect
+        .poll(() => cards.first().evaluate((el) => el.clientWidth))
+        .toBeGreaterThan(previousWidth);
+      previousWidth = await cards.first().evaluate((el) => el.clientWidth);
+      await expect
+        .poll(() =>
+          cards.evaluateAll((items) => {
+            const [a, b, c] = items.map((item) => item.getBoundingClientRect());
+            const rowGap = c.top - a.bottom;
+            const columnGap = b.left - a.right;
+            return columnGap > 0 && Math.abs(rowGap - columnGap) < 1;
+          })
+        )
+        .toBe(true);
+    }
+  });
+}
 
 test("keeps the launch screen until initial panel content renders", async ({
   page,
