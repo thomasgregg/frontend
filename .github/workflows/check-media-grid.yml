@@ -1,0 +1,23 @@
+name: Check media grid geometry
+on:
+  push:
+    branches: [codex/media-grid-layout-check]
+permissions:
+  contents: read
+jobs:
+  grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --max_old_space_size=6144
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/build
+        with:
+          target: build-e2e-test-app-e2e
+          is-test: true
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e:app --grep "media grid" --retries=0 --reporter=list

@@ -717,6 +717,30 @@ export const scenarios: Record<string, Scenario> = {
   "delayed-connectivity": delayedConnectivityScenario,
   "delayed-generated-dashboard": delayedGeneratedDashboardScenario,
   "delayed-integrations": delayedIntegrationsScenario,
+  "media-grid": (hass) => {
+    const mediaClass = new URLSearchParams(location.search).has("portrait")
+      ? "movie"
+      : "artist";
+    hass.mockWS("media_source/browse_media", () => ({
+      title: "Media",
+      media_content_id: "media-source://media_source",
+      media_content_type: "app",
+      media_class: "directory",
+      can_play: false,
+      can_expand: true,
+      can_search: false,
+      children_media_class: mediaClass,
+      children: Array.from({ length: 500 }, (_, index) => ({
+        title: `Example ${index + 1}`,
+        media_content_id: String(index),
+        media_content_type: mediaClass,
+        media_class: mediaClass,
+        can_play: false,
+        can_expand: true,
+        can_search: false,
+      })),
+    }));
+  },
   "delayed-media-browse": delayedMediaBrowseScenario,
   "delayed-media-browse-error": delayedMediaBrowseErrorScenario,
   "delayed-serial": delayedSerialScenario,

@@ -1201,3 +1201,13 @@ test.describe("Heat energy", () => {
     expectNoPageErrors(errors);
   });
 });
+
+test("media grid baseline", async ({ page }) => {
+  await page.setViewportSize({width:325,height:740});
+  await goToPanel(page, "/?scenario=media-grid#/media-browser/browser");
+  const grid = page.locator("ha-media-player-browse lit-virtualizer");
+  await grid.locator(".child ha-card").first().waitFor();
+  await page.waitForTimeout(800);
+  console.log("MEASURE", await grid.evaluate(el=>[el.clientWidth, ...Array.from(el.querySelectorAll(".child ha-card")).slice(0,4).map(e=>e.getBoundingClientRect().toJSON())]));
+  console.log("BASELINE", (await grid.screenshot()).toString("base64"));
+});
