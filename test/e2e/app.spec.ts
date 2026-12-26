@@ -383,6 +383,58 @@ test.describe("System log reporting", () => {
   });
 });
 
+test("media grid keeps the row gap when cards resize", async ({ page }) => {
+  await page.setViewportSize({ width: 325, height: 740 });
+  await goToPanel(page, "/?scenario=media-grid#/media-browser/browser");
+  const grid = page.locator("ha-media-player-browse lit-virtualizer");
+  const cards = grid.locator(".child > ha-card");
+  await expect(cards.nth(2)).toBeVisible();
+
+  // Two columns at these widths. The label keeps its height as the image scales.
+  for (const width of [325, 404]) {
+    await page.setViewportSize({ width, height: 740 });
+    await expect
+      .poll(() =>
+        cards.evaluateAll((items) => {
+          const [first, second, third] = items.map((item) =>
+            item.getBoundingClientRect()
+          );
+          const rowGap = third.top - first.bottom;
+          const columnGap = second.left - first.right;
+          return columnGap > 0 && Math.abs(rowGap - columnGap) < 1;
+        })
+      )
+      .toBe(true);
+  }
+});
+
+test("media grid geometry across sizes", async ({ page },testInfo) => {
+  for (const portrait of [false,true]) {
+    await page.setViewportSize({width:325,height:740});
+    await goToPanel(page, "/?scenario=media-grid"+(portrait?"&portrait=1":"")+"#/media-browser/browser");
+    const grid=page.locator("ha-media-player-browse lit-virtualizer");
+    await grid.locator(".child ha-card").first().waitFor();
+    for(const width of [325,404,768,1024,1440,320,375]){
+      await page.setViewportSize({width,height:740});
+      if(width===320) {
+        await page.emulateMedia({colorScheme:"dark"});
+        await grid.evaluate(el=>{el.style.setProperty("--ha-font-size-l","22px");el.dir="rtl";});
+      }
+      await page.waitForTimeout(650);
+      const data=await grid.evaluate(el=>{
+        const boxes=Array.from(el.querySelectorAll(".child ha-card")).map(e=>e.getBoundingClientRect());
+        const a=boxes[0], row=boxes.find(r=>r.y>a.y+1);
+        return {width:el.clientWidth,cols:boxes.filter(b=>b.y===a.y).length,active:boxes.length,cell:a.width,height:a.height,dx:boxes[1].left-a.right,dy:row?row.y-a.bottom:null};
+      });
+      console.log("GRID",testInfo.project.name,portrait,width,JSON.stringify(data));
+      if(width===325&&testInfo.project.name==="chromium"&&!portrait) console.log("AFTER", (await grid.screenshot()).toString("base64"));
+      expect.soft(Math.abs(data.dy!-16)).toBeLessThan(1.05);
+    }
+    await grid.evaluate(el=>el.scrollTop=el.scrollHeight);
+    await expect(grid.getByText("Example 500",{exact:true})).toBeInViewport();
+  }
+});
+
 test("keeps the launch screen until initial panel content renders", async ({
   page,
 }) => {
@@ -1200,14 +1252,4 @@ test.describe("Heat energy", () => {
     });
     expectNoPageErrors(errors);
   });
-});
-
-test("media grid baseline", async ({ page }) => {
-  await page.setViewportSize({width:325,height:740});
-  await goToPanel(page, "/?scenario=media-grid#/media-browser/browser");
-  const grid = page.locator("ha-media-player-browse lit-virtualizer");
-  await grid.locator(".child ha-card").first().waitFor();
-  await page.waitForTimeout(800);
-  console.log("MEASURE", await grid.evaluate(el=>[el.clientWidth, ...Array.from(el.querySelectorAll(".child ha-card")).slice(0,4).map(e=>e.getBoundingClientRect().toJSON())]));
-  console.log("BASELINE", (await grid.screenshot()).toString("base64"));
 });
