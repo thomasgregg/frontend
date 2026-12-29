@@ -105,10 +105,12 @@ function setup(components = ["history", "recorder", "logbook"]) {
   document.body.append(host);
   const mount = async (
     id: string,
-    tag: typeof info | typeof separate = info
+    tag: typeof info | typeof separate = info,
+    hideHistory = false
   ) => {
     const view = document.createElement(tag);
     view.entityId = id;
+    if (hideHistory) view.hideHistory = true;
     host.append(view);
     await flush();
     return view;
@@ -192,3 +194,34 @@ it("A to B to A ignores late statistics for the original A", async () => {
   expect(subscribeMessage).toHaveBeenCalledTimes(2);
   expect(ready.size).toBe(1);
 });
+
+it.each([info, separate] as const)(
+  "omits hidden history across entity changes in %s without affecting another host",
+  async (tag) => {
+    const { mount, subscribeMessage, callWS, ready, unsub } = setup();
+    const view = await mount(sensor, tag, true);
+    expect(view.historyAvailable).toBe(true);
+    view.entityId = light;
+    await flush();
+    expect(view.historyAvailable).toBe(tag === separate);
+    view.entityId = numeric;
+    await flush();
+    expect(view.historyAvailable).toBe(true);
+    expect(subscribeMessage).not.toHaveBeenCalled();
+    expect(callWS).not.toHaveBeenCalled();
+
+    const dialog = await mount(numeric, tag);
+    expect(callWS).toHaveBeenCalledTimes(2);
+    expect(subscribeMessage).toHaveBeenCalledTimes(1);
+    view.hideHistory = false;
+    await flush();
+    expect(ready.size).toBe(2);
+    view.hideHistory = true;
+    await flush();
+    expect(unsub).toHaveBeenCalledTimes(1);
+    expect(ready.size).toBe(1);
+    dialog.remove();
+    await flush();
+    expect(ready.size).toBe(0);
+  }
+);

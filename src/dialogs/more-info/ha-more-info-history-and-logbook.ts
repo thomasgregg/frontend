@@ -15,6 +15,8 @@ import "./ha-more-info-logbook";
 export class MoreInfoHistoryAndLogbook extends LitElement {
   @property({ attribute: false }) public entityId!: string;
 
+  @property({ attribute: false }) public hideHistory = false;
+
   @state()
   @consume({
     context: configContext,
@@ -27,13 +29,21 @@ export class MoreInfoHistoryAndLogbook extends LitElement {
   @consumeEntityState({ entityIdPath: ["entityId"] })
   private _stateObj?: HassEntityState | null;
 
+  public get historyAvailable(): boolean {
+    return Boolean(
+      this.entityId &&
+      this._hassConfig &&
+      computeShowHistoryComponent(this._hassConfig, this.entityId)
+    );
+  }
+
   protected render() {
     if (!this._hassConfig) {
       return nothing;
     }
     return html`
       ${
-        computeShowHistoryComponent(this._hassConfig, this.entityId)
+        !this.hideHistory && this.historyAvailable
           ? html`
               <ha-more-info-history
                 .entityId=${this.entityId}

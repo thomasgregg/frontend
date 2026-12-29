@@ -40,6 +40,8 @@ export class MoreInfoInfo extends LitElement {
 
   @property({ attribute: false }) public entityId!: string;
 
+  @property({ attribute: false }) public hideHistory = false;
+
   @property({ attribute: false }) public entry?: ExtEntityRegistryEntry | null;
 
   @property({ attribute: false }) public editMode?: boolean;
@@ -59,6 +61,17 @@ export class MoreInfoInfo extends LitElement {
   private _hassConfig?: HassConfig;
 
   @query("more-info-content") private _content?: MoreInfoContent;
+
+  // Availability stays discoverable even when the host omits the chart.
+  public get historyAvailable(): boolean {
+    return Boolean(
+      this._stateObj &&
+      !computeShowUnavailableInfo(this._stateObj) &&
+      this._hassConfig &&
+      !DOMAINS_WITH_MORE_INFO.includes(computeDomain(this.entityId)) &&
+      computeShowHistoryComponent(this._hassConfig, this.entityId)
+    );
+  }
 
   protected render() {
     const entityId = this.entityId;
@@ -90,9 +103,7 @@ export class MoreInfoInfo extends LitElement {
                 `
           }
           ${
-            DOMAINS_WITH_MORE_INFO.includes(domain) ||
-            !this._hassConfig ||
-            !computeShowHistoryComponent(this._hassConfig, entityId)
+            this.hideHistory || !this.historyAvailable
               ? ""
               : html`<ha-more-info-history
                   .entityId=${this.entityId}
